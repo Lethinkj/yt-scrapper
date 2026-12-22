@@ -16,6 +16,20 @@ class Problem(Exception):
     pass
 
 
+class Restricted(Problem):
+    """The current connection cannot retrieve media from YouTube."""
+
+
+def check_access(exc):
+    message = str(exc).lower()
+    if "not a bot" in message or "unusual traffic" in message:
+        raise Restricted("YouTube requires human verification from the hosting server. Please try again later.") from exc
+    if "http error 429" in message or "too many requests" in message or "http 429" in message:
+        raise Restricted("YouTube is rate-limiting this connection. Try again later.") from exc
+    if "http error 403" in message or "403 forbidden" in message or "http 403" in message:
+        raise Restricted("YouTube declined the media request on this connection.") from exc
+
+
 class Quiet:
     def debug(self, msg):
         pass
@@ -59,6 +73,7 @@ def playlist(params):
         try:
             data = ydl.extract_info(url, download=False) or {}
         except DownloadError as exc:
+            check_access(exc)
             reason = explain(exc, fallback=None)
             print(f"Playlist lookup failed (mix={mix}, page={params['page']}): "
                   f"{reason or 'unclassified extractor error'}",
@@ -235,6 +250,7 @@ def download(params):
         try:
             file, name = download_one(key, kind, choice, label, remaining)
         except (Problem, DownloadError) as exc:
+            check_access(exc)
             raise Problem(f"Item {i} of {count} · {explain(exc)}") from exc
         if count == 1:
             return {"file": file.name, "name": name}
@@ -249,8 +265,10 @@ def explain(exc, fallback="Could not read this item. Check the public link or tr
     if isinstance(exc, Problem):
         return str(exc)
     message = str(exc).lower()
-    if "sign in" in message or "403" in message or "429" in message:
-        return "YouTube restricted access from this server. Try later or run locally."
+    if "403" in message or "429" in message:
+        return "YouTube restricted access from this server. Try again later."
+    if "sign in" in message:
+        return "YouTube requires a signed-in viewer for this video. Choose a public video."
     if "private" in message or "unavailable" in message:
         return "This item is private or unavailable."
     if "network" in message or "resolve" in message or "name resolution" in message:
@@ -272,6 +290,7 @@ def run(params):
             try:
                 items.append(describe(extract(ydl, key)))
             except (Problem, DownloadError) as exc:
+                check_access(exc)
                 items.append({"id": key, "error": explain(exc)})
     if all(item.get("error") for item in items):
         raise Problem(items[0]["error"])
@@ -281,6 +300,9 @@ def run(params):
 if __name__ == "__main__":
     try:
         result = run(json.load(sys.stdin))
+    except Restricted as err:
+        print(f"Media access restricted: {err}", file=sys.stderr)
+        result = {"error": str(err), "code": "youtube_restricted"}
     except (Problem, DownloadError) as err:
         result = {"error": explain(err)}
     except subprocess.CalledProcessError:

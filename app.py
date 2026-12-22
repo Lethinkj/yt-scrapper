@@ -188,9 +188,10 @@ def supervise(key, params, cancel):
             if cancel.is_set():
                 jobs.pop(key, None)
             else:
+                if error and not result.get("error"):
+                    result = {"error": error}
                 jobs[key] = {"expires": time.monotonic() + TTL,
-                             "state": "error" if error else "done",
-                             "result": {"error": error} if error else result}
+                             "state": "error" if error else "done", "result": result}
 
 
 def clean_expired():

@@ -85,8 +85,23 @@ class Mix(unittest.TestCase):
             self.assertEqual(result["seed"], "ODaAFrVFlD4")
             self.assertNotIn("items", result)
         with patch.object(media.YoutubeDL, "extract_info", side_effect=media.DownloadError("HTTP 403")):
-            result = media.playlist(params)
-            self.assertIn("restricted access", result["mixUnavailable"])
+            with self.assertRaisesRegex(media.Restricted, "declined"):
+                media.playlist(params)
+
+    def test_server_block_does_not_retry_entire_playlist(self):
+        for reason in ("Sign in to confirm you’re not a bot", "HTTP Error 429: Too Many Requests"):
+            with patch.object(media, "extract", side_effect=media.DownloadError(reason)) as fetch:
+                with self.assertRaises(media.Restricted):
+                    media.run({"action": "inspect", "ids": [A, B]})
+                self.assertEqual(fetch.call_count, 1)
+
+    def test_private_item_does_not_stop_public_items(self):
+        with patch.object(media, "extract", side_effect=[
+                media.DownloadError("Private video. Sign in to access"), {"id": B}]), \
+                patch.object(media, "describe", return_value={"id": B}):
+            data = media.run({"action": "inspect", "ids": [A, B]})
+            self.assertIn("error", data["items"][0])
+            self.assertEqual(data["items"][1]["id"], B)
 
 
 class Site(unittest.TestCase):
