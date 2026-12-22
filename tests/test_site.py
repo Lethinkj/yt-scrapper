@@ -8,6 +8,8 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
+from yt_dlp.extractor.youtube import YoutubeTabIE
+
 import app
 import media
 
@@ -46,6 +48,45 @@ class Validation(unittest.TestCase):
         self.assertEqual(media.select(info, "video", "best")[0]["width"], 1080)
         with self.assertRaises(media.Problem):
             media.select(info, "video", "2160")
+
+
+class Mix(unittest.TestCase):
+    url = "https://youtube.com/playlist?list=RDODaAFrVFlD4&playnext=1&si=example"
+
+    def test_inline_mix(self):
+        # Exercise yt-dlp's actual watch-page parser with an offline response.
+        params = app.validate({"action": "playlist", "url": self.url})
+        seed = "ODaAFrVFlD4"
+        self.assertEqual(params["seed"], seed)
+        self.assertEqual(app.parse_link(self.url, "single"), seed)
+        panel = {"title": "Test Mix", "playlistId": params["list"], "contents": [
+            {"playlistPanelVideoRenderer": {"videoId": v, "title": {"simpleText": "Song"}}}
+            for v in (seed, A, B)]}
+        response = {"contents": {"twoColumnWatchNextResults": {"playlist": {"playlist": panel}}}}
+        with patch.object(YoutubeTabIE, "_extract_data", return_value=(response, {})) as request:
+            result = media.playlist({**params, "size": 2})
+        self.assertEqual(request.call_args.args[0],
+                         "https://www.youtube.com/watch?v=ODaAFrVFlD4&list=RDODaAFrVFlD4")
+        self.assertEqual([i["id"] for i in result["items"]], [seed, A])
+        self.assertTrue(result["more"])
+        self.assertTrue(result["mix"])
+
+    def test_mix_video_and_normal_playlist(self):
+        for link in [f"youtu.be/{A}?list=RDMM", f"music.youtube.com/watch?v={A}&list=RD{B}"]:
+            self.assertEqual(app.validate({"action": "playlist", "url": link})["seed"], A)
+        for link in ["youtube.com/playlist?list=RDMM", f"youtu.be/{A}?list=PL123"]:
+            self.assertNotIn("seed", app.validate({"action": "playlist", "url": link}))
+
+    def test_mix_unavailable(self):
+        params = app.validate({"action": "playlist", "url": self.url})
+        with patch.object(media.YoutubeDL, "extract_info", return_value={"_type": "url"}):
+            result = media.playlist(params)
+            self.assertIn("mixUnavailable", result)
+            self.assertEqual(result["seed"], "ODaAFrVFlD4")
+            self.assertNotIn("items", result)
+        with patch.object(media.YoutubeDL, "extract_info", side_effect=media.DownloadError("HTTP 403")):
+            result = media.playlist(params)
+            self.assertIn("restricted access", result["mixUnavailable"])
 
 
 class Site(unittest.TestCase):

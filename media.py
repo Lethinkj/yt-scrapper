@@ -47,20 +47,47 @@ def summary(info):
 def playlist(params):
     size = params["size"]
     start = (params["page"] - 1) * size + 1
+    key = params["list"]
+    seed = params.get("seed")
+    mix = key.startswith("RD")
+    # YouTube exposes Mix tracks in the watch page's inline playlist.
+    url = (f"https://www.youtube.com/watch?v={seed}&list={key}" if seed
+           else f"https://www.youtube.com/playlist?list={key}")
     options = {**OPTIONS, "extract_flat": True, "noplaylist": False,
                "playliststart": start, "playlistend": start + size}
     with YoutubeDL(options) as ydl:
-        data = ydl.extract_info("https://www.youtube.com/playlist?list=" + params["list"],
-                                download=False)
+        try:
+            data = ydl.extract_info(url, download=False) or {}
+        except DownloadError as exc:
+            reason = explain(exc, fallback=None)
+            print(f"Playlist lookup failed (mix={mix}, page={params['page']}): "
+                  f"{reason or 'unclassified extractor error'}",
+                  file=sys.stderr)
+            if not mix:
+                raise
+            return mix_unavailable(seed, reason)
     entries = list(data.get("entries") or [])
     items = [summary(e) for e in entries[:size] if e and
              re.fullmatch(r"[A-Za-z0-9_-]{11}", e.get("id") or "") and
              e.get("availability") not in ("private", "needs_auth", "premium_only") and
              e.get("live_status") not in ("is_live", "is_upcoming")]
+    if mix and not items and len(entries) <= size:
+        if start > 1:
+            raise Problem("No more Mix tracks are available. YouTube can change the list between pages.")
+        return mix_unavailable(seed)
     if not entries:
         raise Problem("No public items found. Check the playlist or try a public video.")
     return {"items": items, "title": data.get("title") or "Playlist",
-            "more": len(entries) > size, "skipped": min(len(entries), size) - len(items)}
+            "more": len(entries) > size, "skipped": min(len(entries), size) - len(items),
+            "mix": mix}
+
+
+def mix_unavailable(seed, reason=None):
+    message = "YouTube didn’t return this Mix. Try a public saved playlist"
+    message += " or open the starting video." if seed else " or a Mix link with a video ID."
+    if reason:
+        message += " " + reason
+    return {"mixUnavailable": message, "seed": seed}
 
 
 def resolution(fmt):
@@ -218,7 +245,7 @@ def download(params):
     return {"file": archive.name, "name": f"YTDownloader-{kind}.zip"}
 
 
-def explain(exc):
+def explain(exc, fallback="Could not read this item. Check the public link or try again later."):
     if isinstance(exc, Problem):
         return str(exc)
     message = str(exc).lower()
@@ -228,7 +255,9 @@ def explain(exc):
         return "This item is private or unavailable."
     if "network" in message or "resolve" in message or "name resolution" in message:
         return "Could not reach YouTube. Check the server connection and retry."
-    return "Could not read this item. Check the public link or try again later."
+    if "unable to recognize tab page" in message or "playlist does not exist" in message:
+        return "YouTube did not expose a public playlist at this link."
+    return fallback
 
 
 def run(params):

@@ -54,6 +54,10 @@ def parse_link(value, mode):
         key = query.get("v", [""])[0]
     else:
         key = ""
+    # A shared video-based Mix may contain only list=RD<video id>.
+    mix = query.get("list", [""])[0]
+    if not key and parts in (["playlist"], ["watch"]) and mix.startswith("RD"):
+        key = mix[2:]
     if not VIDEO.fullmatch(key):
         raise ValueError("Paste a video link, or switch to Playlist for a playlist URL.")
     return key
@@ -70,7 +74,14 @@ def validate(data):
         page = data.get("page", 1)
         if type(page) is not int or not 1 <= page <= 1000:
             raise ValueError
-        return {"action": action, "list": key, "page": page, "size": PAGE}
+        params = {"action": action, "list": key, "page": page, "size": PAGE}
+        if key.startswith("RD"):
+            try:
+                params["seed"] = parse_link(data["url"], "single")
+            except ValueError:
+                # Some Mix IDs (e.g. RDMM) have no embedded video ID.
+                pass
+        return params
     ids = data.get("ids")
     if (action not in ("inspect", "download") or not isinstance(ids, list)
             or not 1 <= len(ids) <= PAGE

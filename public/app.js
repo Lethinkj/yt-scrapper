@@ -163,6 +163,17 @@ function showResults() {
 }
 function getPlaylist(page) {
   job({action:'playlist',url:url.value,page}, 'Reading playlist…', data => {
+    if (data.mixUnavailable) {
+      warn(data.mixUnavailable);
+      if (data.seed) {
+        error.append(' ', button('Open starting video', () => {
+          url.value = 'https://www.youtube.com/watch?v=' + data.seed;
+          switchMode('single');
+          $('#submit').click();
+        }, 'minor', 'play'));
+      }
+      return;
+    }
     const checks = data.items.map(() => {
       const check = el('input');
       check.type = 'checkbox';
@@ -205,7 +216,9 @@ function getPlaylist(page) {
       nav.append(el('span', 'Page ' + page));
       if (data.more) nav.append(button('Next page', () => getPlaylist(page + 1), 'minor'));
       nav.append(next);
-      results.replaceChildren(el('h2', data.title), controls, tracks, nav);
+      results.replaceChildren(el('h2', data.title));
+      if (data.mix) results.append(el('p', 'YouTube personalizes Mixes. Tracks may differ from your account and change between pages.', 'hint'));
+      results.append(controls, tracks, nav);
       if (data.skipped) results.append(el('p', data.skipped + ' unavailable items omitted.', 'hint'));
       showResults();
     }
