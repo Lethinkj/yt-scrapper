@@ -60,7 +60,7 @@ and deploy. Store secrets only in Render's environment settings.
                        Sign in with username yt and your chosen password
                        at the HTTPS URL. If unset, anyone with the URL
                        can use the downloader and consume your bandwidth.
-                       The /healthz endpoint always remains public.
+                       Both /healthz and its /health alias remain public.
 
     MAX_MB             Default 750. Use a smaller positive integer such as
                        250 to limit each batch to about 250 MiB. The app
@@ -91,6 +91,10 @@ depend on the source, usually M4A/AAC or WebM/Opus. Converting to
 
 Free service limits and troubleshooting
 ---------------------------------------
+* If the build succeeds and Gunicorn listens on port 10000 but the deploy
+  stays in progress, open Settings > Health Checks. Set Health Check Path
+  to /healthz and save. Older versions only serve /healthz. Check the
+  latest deploy status before retrying.
 * Render can spin down a Free service after 15 idle minutes. The next
   visit can take about a minute to wake it. Restarts, redeploys and
   spin-downs erase temporary files and in-progress jobs.

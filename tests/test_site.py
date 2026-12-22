@@ -80,13 +80,20 @@ class Site(unittest.TestCase):
     def test_home(self):
         with self.client.get("/") as home:
             self.assertIn(b"YTDownloader", home.data)
-        self.assertEqual(self.client.get("/healthz").json, {"ok": True})
         self.assertEqual(self.client.post("/api/jobs", json={}).status_code, 400)
         self.assertEqual(self.client.get("/api/jobs/missing/file").status_code, 404)
 
+    def test_render_health_checks(self):
+        for password in ("", "test"):
+            with patch.dict(os.environ, ACCESS_PASSWORD=password):
+                for path in ("/health", "/healthz"):
+                    with self.subTest(path=path, protected=bool(password)):
+                        response = self.client.get(path)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertEqual(response.json, {"ok": True})
+
     def test_optional_login(self):
         with patch.dict(os.environ, ACCESS_PASSWORD="test"):
-            self.assertEqual(self.client.get("/healthz").status_code, 200)
             self.assertEqual(self.client.get("/").status_code, 401)
             self.assertEqual(self.client.post("/api/jobs", json={}).status_code, 401)
             with self.client.get("/", auth=("yt", "test")) as page:

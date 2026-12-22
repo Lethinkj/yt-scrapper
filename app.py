@@ -95,7 +95,7 @@ def validate(data):
 @app.before_request
 def optional_login():
     password = os.getenv("ACCESS_PASSWORD")
-    if not password or request.path == "/healthz":
+    if not password or request.endpoint == "health":
         return None
     auth = request.authorization
     if (auth and auth.type == "basic" and auth.username == "yt"
@@ -121,6 +121,7 @@ def index():
     return app.send_static_file("index.html")
 
 
+@app.get("/health")
 @app.get("/healthz")
 def health():
     return {"ok": True}
