@@ -1,0 +1,144 @@
+import io
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import app
+import media
+
+A, B = "AAAAAAAAAAA", "BBBBBBBBBBB"
+
+
+class Validation(unittest.TestCase):
+    def test_links(self):
+        for link in [f"youtu.be/{A}?si=3", f"youtube.com/shorts/{A}",
+                     f"https://music.youtube.com/watch?v={A}&list=PL123",
+                     f"www.youtube.com/embed/{A}"]:
+            self.assertEqual(app.parse_link(link, "single"), A)
+        self.assertEqual(app.parse_link("youtube.com/watch?v=" + A + "&list=PL123", "playlist"), "PL123")
+
+    def test_bad_inputs(self):
+        for url in ["", "https://example.org/watch?v=" + A,
+                    "https://youtube.com@other.com/watch?v=" + A,
+                    "https://youtube.com/watch?v=incomplete", "file:///tmp/a"]:
+            with self.assertRaises(ValueError):
+                app.validate({"action": "single", "url": url})
+        base = {"action": "download", "ids": [A], "choices": ["best"], "kind": "video"}
+        for extra in [dict(ids=[A]*26), dict(ids=["../../a"]), dict(choices=["2160"]),
+                      dict(choices=["mp3-128"]), dict(choices=[]), dict(kind="other")]:
+            with self.assertRaises(ValueError):
+                app.validate({**base, **extra})
+
+    def test_formats(self):
+        formats = [dict(width=w, height=h, url="v", acodec="none", vcodec="avc1")
+                   for w, h in [(3840,2160), (1080,1920), (854,480), (1280,720)]]
+        formats += [dict(url="a", acodec="opus", vcodec="none", format_id="251", abr=142),
+                    dict(url="b", acodec="mp4a", vcodec="none", format_id="140", abr=128)]
+        info = dict(id=A, formats=formats)
+        self.assertEqual(media.describe(info)["video"], [1080,720,480])
+        self.assertEqual(len(media.describe(info)["audio"]), 2)
+        self.assertEqual(media.select(info, "audio", "source-251")[0]["url"], "a")
+        self.assertEqual(media.select(info, "video", "best")[0]["width"], 1080)
+        with self.assertRaises(media.Problem):
+            media.select(info, "video", "2160")
+
+
+class Site(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        for filename, source, codec in [("video.mp4", "color=size=640x360", "libx264"),
+                                        ("audio.webm", "sine=frequency=450", "libopus"),
+                                        ("audio.m4a", "sine=frequency=440", "aac")]:
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", source,
+                            "-t", "0.5", "-c", codec, str(Path(temp.name)/filename)], check=True)
+        cls.enterClassContext(patch.dict(os.environ, TEST_MEDIA=temp.name))
+        cls.enterClassContext(patch.object(app, "worker", Path(__file__).with_name("local_worker.py").absolute()))
+
+    def setUp(self):
+        self.client = app.app.test_client()
+
+    def call(self, data):
+        response = self.client.post("/api/jobs", json=data)
+        self.assertEqual(response.status_code, 202, response.data)
+        path = "/api/jobs/" + response.json["id"]
+        self.addCleanup(self.client.delete, path)
+        for _ in range(200):
+            result = self.client.get(path).json
+            if result["state"] != "running":
+                self.assertEqual(result["state"], "done", result)
+                return result, path + "/file"
+            time.sleep(.1)
+        self.fail("Job timed out")
+
+    def test_home(self):
+        with self.client.get("/") as home:
+            self.assertIn(b"YTDownloader", home.data)
+        self.assertEqual(self.client.get("/healthz").json, {"ok": True})
+        self.assertEqual(self.client.post("/api/jobs", json={}).status_code, 400)
+        self.assertEqual(self.client.get("/api/jobs/missing/file").status_code, 404)
+
+    def test_optional_login(self):
+        with patch.dict(os.environ, ACCESS_PASSWORD="test"):
+            self.assertEqual(self.client.get("/healthz").status_code, 200)
+            self.assertEqual(self.client.get("/").status_code, 401)
+            self.assertEqual(self.client.post("/api/jobs", json={}).status_code, 401)
+            with self.client.get("/", auth=("yt", "test")) as page:
+                self.assertEqual(page.status_code, 200)
+
+    def test_cancel_and_busy(self):
+        request = {"action": "single", "url": "youtu.be/" + A}
+        response = self.client.post("/api/jobs", json=request)
+        path = "/api/jobs/" + response.json["id"]
+        self.assertEqual(self.client.post("/api/jobs", json=request).status_code, 429)
+        self.assertEqual(self.client.delete(path).status_code, 204)
+        for _ in range(100):
+            if self.client.get(path).status_code == 404:
+                return
+            time.sleep(.05)
+        self.fail("Cancellation did not finish")
+
+    def test_playlist_and_formats(self):
+        listing, _ = self.call(dict(action="playlist", url="youtube.com/playlist?list=PLabc"))
+        self.assertEqual([item["id"] for item in listing["items"]], [A,B])
+        info, _ = self.call(dict(action="single", url="youtu.be/" + A))
+        self.assertEqual(info["items"][0]["video"], [360])
+        self.assertEqual({f["key"] for f in info["items"][0]["audio"]}, {"source-140", "source-251"})
+
+    def test_direct_video_and_audio(self):
+        for kind, choice, suffix, codecs in [
+            ("video", "360", ".mp4", ["h264", "aac"]),
+            ("audio", "source-140", ".m4a", ["aac"]),
+            ("audio", "source-251", ".webm", ["opus"]),
+            ("audio", "mp3-192", ".mp3", ["mp3"])]:
+            with self.subTest(kind=kind, choice=choice):
+                result, path = self.call(dict(action="download", ids=[A], choices=[choice], kind=kind))
+                self.assertTrue(result["name"].endswith(suffix))
+                self.assertNotIn("/", result["name"])
+                with self.client.get(path) as response:
+                    self.assertIn("attachment", response.headers["Content-Disposition"])
+                    output = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+                        "stream=codec_name", "-of", "csv=p=0", "pipe:0"], input=response.data)
+                    self.assertEqual(output.decode().split(), codecs)
+                with self.client.get(path, headers={"Range": "bytes=0-15"}) as response:
+                    self.assertEqual(response.status_code, 206)
+                    self.assertEqual(len(response.data), 16)
+
+    def test_zip(self):
+        result, path = self.call(dict(action="download", ids=[A,B],
+                                      choices=["mp3-128","mp3-192"], kind="audio"))
+        self.assertTrue(result["name"].endswith(".zip"))
+        with self.client.get(path) as response:
+            with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+                self.assertIsNone(archive.testzip())
+                self.assertEqual(archive.namelist(), [f"01 - Demo _ {A}.mp3", f"02 - Demo _ {B}.mp3"])
+
+
+if __name__ == "__main__":
+    unittest.main()

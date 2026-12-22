@@ -1,0 +1,147 @@
+YTDownloader | Deploy on Render Free
+=====================================
+
+This project runs as one Docker Web Service. It includes the website, Python
+server, yt-dlp with its JavaScript components, Deno, and FFmpeg. You do not
+need a YouTube API key, a separate frontend, a database or a disk.
+
+1. Put the project on GitHub
+-----------------------------
+Create an empty GitHub repository named yt-scrapper. Leave the README,
+license and .gitignore options unchecked. Open a terminal in the project
+folder and run these commands after replacing YOUR_USERNAME.
+
+    cd /home/lethin/projects/yt-scrapper
+    git init -b main
+    git add .
+    git commit -m "Add YTDownloader"
+    git remote add origin https://github.com/YOUR_USERNAME/yt-scrapper.git
+    git push -u origin main
+
+You can also upload the files from the GitHub website. Keep Dockerfile,
+requirements.txt, render.yaml, app.py, media.py and the entire public/
+folder at the repository root. Keep the fonts and their license together.
+Never commit passwords, browser cookies or .env files.
+
+2. Create the Render service
+----------------------------
+Choose one deployment method. Both create the same service.
+
+Option A — Blueprint
+
+    1. Sign in at https://dashboard.render.com and connect GitHub.
+    2. Choose New > Blueprint and select your yt-scrapper repository.
+    3. Choose the main branch and the render.yaml file at the root.
+    4. Review the plan. It should show one Free web service and no other
+       resources. Give the Blueprint a name and deploy it.
+
+Option B — Web Service
+
+    1. Choose New > Web Service. Connect the same GitHub repository.
+    2. Use a unique name, such as ytdownloader-yourname. Choose a nearby
+       region and select the main branch.
+    3. Choose Docker as the language/runtime. Keep Root Directory blank
+       when Dockerfile is at the repository root. Use ./Dockerfile as
+       the Dockerfile path. Leave build and start overrides empty.
+    4. Choose the Free instance. Set Health Check Path to /healthz in
+       Advanced. Review the optional settings below and click Deploy Web
+       Service.
+
+The Dockerfile starts Gunicorn on 0.0.0.0 and reads PORT from Render.
+Keep exactly one worker because job state is held in that worker.
+No separate build or start command is required.
+
+Optional environment settings
+-----------------------------
+Open Environment on the service page to change these values. Save changes
+and deploy. Store secrets only in Render's environment settings.
+
+    ACCESS_PASSWORD    Set a long, unique password for personal use.
+                       Sign in with username yt and your chosen password
+                       at the HTTPS URL. If unset, anyone with the URL
+                       can use the downloader and consume your bandwidth.
+                       The /healthz endpoint always remains public.
+
+    MAX_MB             Default 750. Use a smaller positive integer such as
+                       250 to limit each batch to about 250 MiB. The app
+                       checks source and output sizes. Temporary copies
+                       and ZIP overhead can use extra space.
+
+3. Verify a live deployment
+---------------------------
+Wait for Live and open the HTTPS onrender.com URL shown in the dashboard.
+Open /healthz on the same host. It should return {"ok":true}. This checks
+the web server. Check real YouTube access separately using short public
+videos you own or have permission to download.
+
+    1. Choose Single video, paste the URL and select Fetch video.
+       Select an available resolution up to 1080p. Download the MP4 and
+       verify both picture and sound.
+    2. Switch to Audio. Try an original stream or an MP3 bitrate.
+       One selection should download directly without a ZIP.
+    3. Choose Playlist, paste a public playlist URL and fetch it.
+       Select two items, choose quality, switch to Audio, then download.
+       Unzip the archive and verify both numbered tracks. Repeat with
+       only one selected item to confirm direct download.
+
+A watch URL with both v= and list= works in either tab. Single video
+uses the video ID. Playlist uses the list ID. Original audio options
+depend on the source, usually M4A/AAC or WebM/Opus. Converting to
+320 kbps MP3 cannot restore detail lost in the source.
+
+Free service limits and troubleshooting
+---------------------------------------
+* Render can spin down a Free service after 15 idle minutes. The next
+  visit can take about a minute to wake it. Restarts, redeploys and
+  spin-downs erase temporary files and in-progress jobs.
+* Keep the tab open. The app handles one job at a time and processes up
+  to 25 playlist entries per page. Use Next page for longer lists.
+  Each page downloads separately. Metadata checks time out after 10
+  minutes and download jobs after 30 minutes. Finished files are removed
+  about 10 minutes after preparation. Use Save again if your browser
+  blocks the automatic download. After expiry, prepare a new file.
+* Large downloads consume outbound bandwidth. Check usage and billing in
+  Render before sharing the URL. Included quotas apply. Depending on your
+  billing settings, excess use can incur charges or suspend services.
+  Render may also suspend free services with unusually high outbound
+  requests. This setup is intended for light, personal use.
+* YouTube can restrict requests from hosting providers. A working home
+  page and health check cannot guarantee video access. If YouTube asks
+  for sign-in, returns 403/429 or blocks the server, try later or run
+  locally. The app does not support private or live videos.
+* If extraction stops working after a YouTube change, choose Manual
+  Deploy > Clear build cache & deploy to reinstall the latest stable
+  yt-dlp and matching JavaScript package. Review the deployment logs.
+* For timeouts, full storage or memory errors, try one short item or a
+  lower resolution. Original audio generally requires less CPU than MP3.
+  Wait for older files to expire if storage is busy.
+
+Local use and offline tests
+---------------------------
+With Docker installed, run from the project folder.
+
+    docker build -t ytdownloader .
+    docker run --rm -p 127.0.0.1:10000:10000 ytdownloader
+
+Open http://127.0.0.1:10000 in your browser.
+
+For local development without Docker, install Python 3.13, FFmpeg with
+ffprobe, and Deno 2.3 or newer. Ensure they are available on PATH.
+On Linux, run the commands below from the project folder.
+
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements.txt
+    python -m unittest discover -s tests -v
+    python app.py
+
+The tests generate short audio and video fixtures locally. They verify
+the app and file processing without contacting YouTube.
+
+Reference documentation
+-----------------------
+Render Web Services       https://render.com/docs/web-services
+Render Blueprints         https://render.com/docs/blueprint-spec
+Render Free limits        https://render.com/docs/free
+yt-dlp JavaScript setup   https://github.com/yt-dlp/yt-dlp/wiki/EJS
+Deno Docker images        https://github.com/denoland/deno_docker

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YTDownloader — YouTube videos, audio and playlists</title>
+  <meta name="description" content="Choose a YouTube video or playlist, select video or audio quality and save a file or a ZIP.">
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/theme.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.3 1-2 1.1-2 2.5M12 17h.01"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M21 13a9.3 9.3 0 0 1-10-10A9.3 9.3 0 1 0 21 13Z"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="4"/><path d="m10 9 5 3-5 3Z" fill="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M3 5h17M3 11h10M3 17h8m5-5 6 4-6 4Z"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13.8a5 5 0 0 0 7-.2l3.2-3.2a5 5 0 0 0-7.1-7.1l-2 2m3 4.9a5 5 0 0 0-7 .2l-3.2 3.2a5 5 0 0 0 7.1 7.1l2-2"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 4H6q-2 0-2 2v14q0 2 2 2h12q2 0 2-2V6q0-2-2-2h-2"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4Z"/></symbol>
+  <symbol id="music" viewBox="0 0 24 24"><ellipse cx="5" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="15" rx="3" ry="2.6"/><path d="M8 18V6l12-3v12M8 10l12-3"/></symbol>
+  <symbol id="zip" viewBox="0 0 24 24"><path d="M3 7V5q0-2 2-2h5l3 3h6q2 0 2 2v11q0 2-2 2H5q-2 0-2-2ZM3 9h18m-10 0v2h2v2h-2v2h2v2h-2"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Zm-3 9 2 2 4-4"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+</svg>
+<header><div class="bar">
+  <a class="brand" href="/"><img src="/logo.svg" alt="" width="42" height="38">YTDownloader</a>
+  <nav>
+    <button id="guide"><svg><use href="#help"/></svg>How it works</button>
+    <button id="theme" aria-label="Switch to dark mode"><svg><use href="#moon"/></svg></button>
+  </nav>
+</div></header>
+<main>
+  <section class="hero">
+    <div>
+      <h1>YouTube<br><span>Downloader</span></h1>
+      <p>Save videos, audio, and playlists in just a few clicks.</p>
+    </div>
+    <div class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 314" fill="none">
+  <defs>
+    <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.3" fill="#272524"/>
+    </pattern>
+    <pattern id="red" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#a61e1b"/>
+    </pattern>
+    <clipPath id="round"><circle cx="299" cy="139" r="112"/></clipPath>
+  </defs>
+  <g stroke="#181816" stroke-linejoin="round" stroke-linecap="round">
+    <g fill="currentColor" stroke="none">
+      <path d="M77 253q66-6 165-7l86 5 31 12q-24 11-146 11t-136-21Z" opacity=".09"/>
+      <path d="M69 260q10 6 65 7m233-6 20-2" stroke="currentColor" stroke-width="2.5"/>
+    </g>
+    <path d="M81 204q-10-59 72-69l160 26 41 77q-115 33-212 38-59 1-61-72Z" fill="url(#dots)" stroke="none"/>
+    <g transform="rotate(-11 299 139)">
+      <circle cx="302" cy="143" r="113" fill="#181816" stroke-width="4"/>
+      <circle cx="299" cy="139" r="111" fill="#242426" stroke-width="4"/>
+      <g clip-path="url(#round)" stroke="none">
+        <path d="M299 139 242 5h40zm0 0L294 2h9zm0 0L401 27l28 55zm0 0 138-49v10zm0 0 63 115-53 11zm0 0L184 230l-15-43Z" fill="#47464a"/>
+      </g>
+      <g stroke="#090909" stroke-width="1.6">
+        <circle cx="299" cy="139" r="101"/><circle cx="299" cy="139" r="96"/>
+        <circle cx="299" cy="139" r="91"/><circle cx="299" cy="139" r="86"/>
+        <circle cx="299" cy="139" r="81"/><circle cx="299" cy="139" r="76"/>
+        <circle cx="299" cy="139" r="71"/><circle cx="299" cy="139" r="66"/>
+        <circle cx="299" cy="139" r="61"/><circle cx="299" cy="139" r="56"/>
+      </g>
+      <g stroke="#f8f7ee" stroke-width="2.2">
+        <path d="M215 73q26-32 65-38M292 33h7M370 61q30 28 34 65M392 191l-6 10M226 84q14-20 42-30"/>
+      </g>
+      <circle cx="299" cy="139" r="47" fill="#ff5145" stroke-width="3"/>
+      <circle cx="299" cy="139" r="37" fill="#ffcb55" stroke-width="2.5"/>
+      <circle cx="299" cy="139" r="9" fill="#fffcf4" stroke-width="3"/>
+      <path d="M284 114q19-9 32 1m-31 48q12 7 26 1" stroke-width="3"/>
+    </g>
+    <g transform="rotate(-11 194 178)">
+      <rect x="87" y="101" width="233" height="159" rx="44" fill="#181816" stroke-width="4"/>
+      <rect x="81" y="93" width="233" height="159" rx="43" fill="#cb241e" stroke-width="4"/>
+      <path d="m293 109 14 4 6 15-6 80-15 29-13 10-167 5-15-12Z" fill="url(#red)" stroke="none"/>
+      <rect x="76" y="86" width="233" height="157" rx="42" fill="#ff473b" stroke-width="4"/>
+      <path d="M84 147v-17q1-35 37-36h44m10 0h8" stroke="#ffbdb0" stroke-width="4"/>
+      <path d="M278 230q17-7 20-23" stroke="#ba241b" stroke-width="3"/>
+      <path d="M166 132q0-10 10-6l62 36q10 7 0 13l-62 33q-10 5-10-6Z" fill="#181816" stroke-width="4"/>
+      <path d="M162 127q0-10 10-6l62 36q10 7 0 13l-62 33q-10 5-10-6Z" fill="#fffdf5" stroke-width="4"/>
+    </g>
+    <g transform="rotate(9 339 234)" stroke-width="4">
+      <circle cx="343" cy="238" r="54" fill="#171716"/>
+      <circle cx="338" cy="233" r="54" fill="#ffcd51"/>
+      <path d="M294 230a44 44 0 0 1 40-41" stroke="#fff0b2" stroke-width="3"/>
+      <path d="M338 205v39m-17-17 17 17 17-17m-39 30h44" stroke-width="8"/>
+    </g>
+  </g>
+  <g fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+    <path d="m105 48 1 33q-5-3-12 0c-14 5-9 18 2 17 8-1 15-5 15-14l-1-23 28-8 1 18q-4-2-12 0c-14 5-9 18 2 17 8-1 15-5 15-13l-2-39Z" stroke-width="2"/>
+    <path d="m433 149-8 26q-9-6-17 0c-8 8 1 16 12 13 6-1 9-5 11-12l4-14q9 6 8 13c7-11-3-16-10-26Z" stroke-width="2"/>
+    <path d="m51 139 17 6m-28 15h25m-18 19 18-6M406 55l11-16m0 26 19-10M152 285l41-7m8-1 10-2" stroke-width="4"/>
+    <path d="M184 22q1 16 15 18-14 2-15 18-3-16-16-18 13-2 16-18ZM437 103q1 10 11 12-10 1-11 12-2-11-11-12 9-2 11-12ZM63 216q2 13 14 15-12 1-14 15-2-14-14-15 12-2 14-15Z" stroke-width="2.5"/>
+    <path d="M52 73q2 18 18 22-16 3-18 22-3-19-19-22 16-4 19-22Zm371 139q3 15 16 17-13 3-16 18-2-15-15-18 13-2 15-17Z" fill="#ffcd51" stroke-width="3"/>
+    <circle cx="170" cy="69" r="3"/><circle cx="84" cy="35" r="3"/><circle cx="408" cy="264" r="3"/><circle cx="458" cy="139" r="3"/>
+  </g>
+</svg>
+</div>
+  </section>
+  <section class="panel" aria-label="Download from YouTube">
+    <div class="tabs" role="group" aria-label="Link type">
+      <button id="single" aria-pressed="true"><svg><use href="#play"/></svg>Single video</button>
+      <button id="playlist" aria-pressed="false"><svg><use href="#list"/></svg>Playlist</button>
+    </div>
+    <form id="fetch" novalidate>
+      <div class="field">
+        <svg><use href="#link"/></svg>
+        <input id="url" type="url" aria-label="YouTube link" placeholder="Paste a YouTube video link here..." autocomplete="off" spellcheck="false" required maxlength="2048">
+        <button type="button" id="paste"><svg><use href="#clip"/></svg>Paste</button>
+        <button type="button" id="clear" aria-label="Clear link" hidden><svg><use href="#x"/></svg></button>
+      </div>
+      <button class="primary" id="submit"><span>Fetch video</span><svg><use href="#arrow"/></svg></button>
+    </form>
+    <div id="results"></div>
+    <div id="busy" hidden role="status"><i></i><span></span><button id="cancel">Cancel</button></div>
+    <p id="error" role="alert" hidden></p>
+    <div id="ready" hidden aria-live="polite"></div>
+  </section>
+  <ul class="features">
+    <li><div class="sticker"><svg><use href="#film"/></svg></div><div><strong>HD video</strong><span>Up to 1080p</span></div></li>
+    <li><div class="sticker"><svg><use href="#music"/></svg></div><div><strong>Audio only</strong><span>Multiple bitrates</span></div></li>
+    <li><div class="sticker"><svg><use href="#zip"/></svg></div><div><strong>Playlist ZIP</strong><span>One easy download</span></div></li>
+  </ul>
+</main>
+<footer>
+  <span><svg><use href="#shield"/></svg>Only download content you own or have permission to use.</span>
+  <span>© 2026 YTDownloader</span>
+</footer>
+<dialog aria-labelledby="helpTitle">
+  <button id="close" aria-label="Close"><svg><use href="#x"/></svg></button>
+  <h2 id="helpTitle">How it works</h2>
+  <ol>
+    <li><strong>Paste a public YouTube link.</strong> Choose Single video for a song, Short or video. Choose Playlist for the full list.</li>
+    <li><strong>Choose what to save.</strong> For a playlist, select items on the current page and check their qualities. Choose video up to 1080p, original audio, or MP3.</li>
+    <li><strong>Download.</strong> Keep this tab open while your file is prepared. One selection downloads directly. Multiple selections arrive in one numbered ZIP.</li>
+  </ol>
+  <p>Files expire after 10 minutes. Large playlists are split into pages of 25 items. Private videos and live streams are unavailable.</p>
+</dialog>
+</body>
+</html>

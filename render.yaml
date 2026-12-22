@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: ytdownloader
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    dockerfilePath: ./Dockerfile

@@ -1,0 +1,6 @@
+*
+!app.py
+!media.py
+!public/
+!public/**
+!requirements.txt
