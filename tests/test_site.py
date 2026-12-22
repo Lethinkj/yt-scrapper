@@ -88,6 +88,7 @@ class Mix(unittest.TestCase):
             with self.assertRaisesRegex(media.Restricted, "declined"):
                 media.playlist(params)
 
+    @patch.object(media, "progress", lambda message: None)
     def test_server_block_does_not_retry_entire_playlist(self):
         for reason in ("Sign in to confirm you’re not a bot", "HTTP Error 429: Too Many Requests"):
             with patch.object(media, "extract", side_effect=media.DownloadError(reason)) as fetch:
@@ -95,6 +96,7 @@ class Mix(unittest.TestCase):
                     media.run({"action": "inspect", "ids": [A, B]})
                 self.assertEqual(fetch.call_count, 1)
 
+    @patch.object(media, "progress", lambda message: None)
     def test_private_item_does_not_stop_public_items(self):
         with patch.object(media, "extract", side_effect=[
                 media.DownloadError("Private video. Sign in to access"), {"id": B}]), \
@@ -102,6 +104,15 @@ class Mix(unittest.TestCase):
             data = media.run({"action": "inspect", "ids": [A, B]})
             self.assertIn("error", data["items"][0])
             self.assertEqual(data["items"][1]["id"], B)
+
+    @patch.object(media, "progress", lambda message: None)
+    def test_interrupted_inspection_keeps_formats(self):
+        with patch.object(media, "extract", side_effect=[
+                {"id": A}, media.DownloadError("Sign in to confirm you're not a bot")]), \
+                patch.object(media, "describe", return_value={"id": A}):
+            data = media.run({"action": "inspect", "ids": [A, B]})
+            self.assertEqual(data["items"], [{"id": A}])
+            self.assertIn("1 of 2", data["partial"])
 
 
 class Site(unittest.TestCase):
@@ -201,6 +212,27 @@ class Site(unittest.TestCase):
             with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
                 self.assertIsNone(archive.testzip())
                 self.assertEqual(archive.namelist(), [f"01 - Demo _ {A}.mp3", f"02 - Demo _ {B}.mp3"])
+
+    def test_server_restriction_and_partial_zip(self):
+        blocked = "BLOCKED0000"
+        response = self.client.post("/api/jobs", json=dict(action="inspect", ids=[blocked]))
+        path = "/api/jobs/" + response.json["id"]
+        self.addCleanup(self.client.delete, path)
+        for _ in range(100):
+            failure = self.client.get(path).json
+            if failure["state"] != "running":
+                break
+            time.sleep(.1)
+        self.assertEqual(failure["code"], "youtube_restricted")
+        self.assertEqual(self.client.get(path + "/file").status_code, 404)
+        result, path = self.call(dict(action="download", ids=[A, blocked, B],
+                                      choices=["best"] * 3, kind="audio"))
+        self.assertIn("1 of 3", result["partial"])
+        self.assertTrue(result["name"].endswith("-partial.zip"))
+        with self.client.get(path) as response:
+            with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+                self.assertIsNone(archive.testzip())
+                self.assertEqual(len(archive.namelist()), 1)
 
 
 if __name__ == "__main__":

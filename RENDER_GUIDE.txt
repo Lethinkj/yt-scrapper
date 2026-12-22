@@ -109,10 +109,13 @@ Free service limits and troubleshooting
   billing settings, excess use can incur charges or suspend services.
   Render may also suspend free services with unusually high outbound
   requests. This setup is intended for light, personal use.
-* YouTube can restrict requests from hosting providers. A working home
-  page and health check cannot guarantee video access. If YouTube asks
-  for sign-in, returns 403/429 or blocks the server, try later or run
-  locally. The app does not support private or live videos.
+* The hosted site processes downloads on the server without YouTube
+  accounts. YouTube can allow a playlist listing but require human
+  verification for the actual streams. In that case, keep your selection
+  and retry later or open the item on YouTube. A server restriction can
+  affect every video. A successful health check only tests the web app.
+  If playback access stops mid-download, use Save partial ZIP to keep
+  completed items. Private and live videos are unsupported.
 * If extraction stops working after a YouTube change, choose Manual
   Deploy > Clear build cache & deploy to reinstall the latest stable
   yt-dlp and matching JavaScript package. Review the deployment logs.

@@ -20,14 +20,16 @@ class Restricted(Problem):
     """The current connection cannot retrieve media from YouTube."""
 
 
-def check_access(exc):
+def restriction(exc):
+    if not isinstance(exc, DownloadError):
+        return None
     message = str(exc).lower()
     if "not a bot" in message or "unusual traffic" in message:
-        raise Restricted("YouTube requires human verification from the hosting server. Please try again later.") from exc
+        return "YouTube requires human verification from this server. Try again later."
     if "http error 429" in message or "too many requests" in message or "http 429" in message:
-        raise Restricted("YouTube is rate-limiting this connection. Try again later.") from exc
+        return "YouTube is rate-limiting this connection. Try again later."
     if "http error 403" in message or "403 forbidden" in message or "http 403" in message:
-        raise Restricted("YouTube declined the media request on this connection.") from exc
+        return "YouTube declined the media request on this connection."
 
 
 class Quiet:
@@ -73,7 +75,8 @@ def playlist(params):
         try:
             data = ydl.extract_info(url, download=False) or {}
         except DownloadError as exc:
-            check_access(exc)
+            if blocked := restriction(exc):
+                raise Restricted(blocked) from exc
             reason = explain(exc, fallback=None)
             print(f"Playlist lookup failed (mix={mix}, page={params['page']}): "
                   f"{reason or 'unclassified extractor error'}",
@@ -250,7 +253,12 @@ def download(params):
         try:
             file, name = download_one(key, kind, choice, label, remaining)
         except (Problem, DownloadError) as exc:
-            check_access(exc)
+            if blocked := restriction(exc):
+                if i == 1:
+                    raise Restricted(blocked) from exc
+                # Each previous entry was closed successfully before this item started.
+                return {"file": archive.name, "name": f"YTDownloader-{kind}-partial.zip",
+                        "partial": f"{i - 1} of {count} files are ready. {blocked}"}
             raise Problem(f"Item {i} of {count} · {explain(exc)}") from exc
         if count == 1:
             return {"file": file.name, "name": name}
@@ -265,8 +273,6 @@ def explain(exc, fallback="Could not read this item. Check the public link or tr
     if isinstance(exc, Problem):
         return str(exc)
     message = str(exc).lower()
-    if "403" in message or "429" in message:
-        return "YouTube restricted access from this server. Try again later."
     if "sign in" in message:
         return "YouTube requires a signed-in viewer for this video. Choose a public video."
     if "private" in message or "unavailable" in message:
@@ -290,14 +296,19 @@ def run(params):
             try:
                 items.append(describe(extract(ydl, key)))
             except (Problem, DownloadError) as exc:
-                check_access(exc)
+                if blocked := restriction(exc):
+                    available = sum("error" not in item for item in items)
+                    if not available:
+                        raise Restricted(blocked) from exc
+                    return {"items": items, "partial":
+                            f"Showing {available} of {len(params['ids'])} tracks. {blocked}"}
                 items.append({"id": key, "error": explain(exc)})
     if all(item.get("error") for item in items):
         raise Problem(items[0]["error"])
     return {"items": items}
 
 
-if __name__ == "__main__":
+def main():
     try:
         result = run(json.load(sys.stdin))
     except Restricted as err:
@@ -310,3 +321,7 @@ if __name__ == "__main__":
     except OSError:
         result = {"error": "Unable to write media. Check server storage and FFmpeg."}
     write_json("result.json", result)
+
+
+if __name__ == "__main__":
+    main()

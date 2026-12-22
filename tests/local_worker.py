@@ -1,5 +1,4 @@
 """Test-only worker. Simulate YouTube metadata for local FFmpeg fixtures."""
-import json
 import os
 from pathlib import Path
 import sys
@@ -17,6 +16,8 @@ def local_info(self, url, download):
             {"id": "AAAAAAAAAAA", "title": "Test A"},
             {"id": "BBBBBBBBBBB", "title": "Test B"}]}
     key = url.split("=")[-1]
+    if key == "BLOCKED0000":
+        raise media.DownloadError("Sign in to confirm you're not a bot")
     formats = [
         {"url": (fixtures / "audio.webm").as_uri(), "format_id": "251",
          "acodec": "opus", "vcodec": "none", "abr": 145, "ext": "webm"},
@@ -30,4 +31,4 @@ def local_info(self, url, download):
 
 
 media.YoutubeDL.extract_info = local_info
-media.write_json("result.json", media.run(json.load(sys.stdin)))
+media.main()

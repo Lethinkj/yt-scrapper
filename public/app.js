@@ -53,6 +53,29 @@ function warn(message) {
   error.hidden = false;
   error.scrollIntoView({block:'nearest'});
 }
+function restricted(message, payload, retry) {
+  warn(message);
+  const actions = el('span', '', 'recovery');
+  actions.append(button('Try again', retry, 'minor'));
+  const open = el('a', 'Open on YouTube');
+  const source = payload.url || url.value;
+  const query = new URLSearchParams(source.split('?')[1] || '');
+  const video = payload.ids?.[0] || query.get('v') || source.match(/(?:youtu\.be|shorts|embed|live|v)\/([\w-]{11})/)?.[1];
+  const list = query.get('list');
+  const target = new URL('https://www.youtube.com/');
+  if (video) {
+    target.pathname = '/watch';
+    target.searchParams.set('v', video);
+  } else if (list) target.pathname = '/playlist';
+  if (list && mode === 'playlist') target.searchParams.set('list', list);
+  open.href = target.href;
+  open.target = '_blank';
+  open.rel = 'noopener noreferrer';
+  actions.append(open);
+  error.append(actions);
+  error.scrollIntoView({block:'nearest'});
+}
+results.addEventListener('change', () => { error.hidden = true; });
 function reset() {
   results.replaceChildren();
   error.hidden = ready.hidden = true;
@@ -94,7 +117,11 @@ async function api(path, options) {
   const response = await fetch('/api/jobs' + path, options);
   const data = await response.json().catch(() => null);
   if (!data) throw new Error('The server is unavailable. Try again in a moment.');
-  if (!response.ok || data.error) throw new Error(data.error || 'This request failed. Please retry.');
+  if (!response.ok || data.error) {
+    const err = new Error(data.error || 'This request failed. Please retry.');
+    err.code = data.code;
+    throw err;
+  }
   return data;
 }
 function loading(message) {
@@ -135,7 +162,10 @@ async function job(payload, label, complete) {
     }
     await fetch('/api/jobs' + path, {method:'DELETE'});
   } catch (err) {
-    if (!task.cancelled) warn(err.message);
+    if (task.cancelled) return;
+    if (err.code === 'youtube_restricted') {
+      restricted(err.message, payload, () => job(payload, label, complete));
+    } else warn(err.message);
   } finally {
     loading('');
     current = null;
@@ -193,7 +223,7 @@ function getPlaylist(page) {
       const next = button('Choose quality', () => {
         const picked = data.items.filter((_, i) => checks[i].checked);
         job({action:'inspect',ids:picked.map(item => item.id)}, 'Reading formats…',
-            result => options(result.items, showList, picked));
+            result => options(result.items, showList, picked, result.partial));
       }, 'primary');
       function update() {
         const total = checks.filter(check => check.checked).length;
@@ -229,13 +259,14 @@ function getPlaylist(page) {
 function addOptions(select, entries) {
   for (const [value, title] of entries) select.add(new Option(title, value));
 }
-function options(items, back, original) {
+function options(items, back, original, partial) {
   const available = items.filter(item => !item.error);
   const multiple = available.length > 1;
   const canVideo = available.every(item => item.video.length);
   const canAudio = available.every(item => item.audio.length);
   results.replaceChildren();
   if (back) results.append(button('← Edit selection', back, 'minor'));
+  if (partial) results.append(el('p', partial, 'notice'));
   if (multiple) results.append(el('h2', available.length + ' items selected'));
   else results.append(track(available[0]));
   items.forEach((item, i) => {
@@ -314,13 +345,13 @@ function options(items, back, original) {
       const choices = perItem.map(s => s.value);
       job({action:'download', kind, ids:available.map(item => item.id), choices}, 'Starting download…',
         (data, href) => {
-          const link = el('a', 'Save again');
+          const link = el('a', data.partial ? 'Save partial ZIP' : 'Save again');
           link.href = href;
           link.download = data.name;
-          ready.replaceChildren(el('span', data.name + ' is ready. Link expires in 10 minutes.'), link);
+          ready.replaceChildren(el('span', (data.partial || data.name + ' is ready.') + ' Link expires in 10 minutes.'), link);
           ready.hidden = false;
           ready.scrollIntoView({block:'nearest'});
-          link.click();
+          if (!data.partial) link.click();
           setTimeout(() => {
             if (link.isConnected) ready.replaceChildren(el('span', 'This file has expired. Download it again to prepare a new copy.'));
           }, 600000);
